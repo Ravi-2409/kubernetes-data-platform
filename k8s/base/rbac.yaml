@@ -1,0 +1,57 @@
+# Least-privilege RBAC for an in-namespace orchestrator (an Airflow worker using
+# KubernetesPodOperator, Argo, or a CI deploy step). It can launch and watch Jobs/Pods
+# and read their logs IN THIS NAMESPACE ONLY. It cannot read Secrets, change RBAC,
+# exec into pods, or touch any other namespace.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pipeline-runner
+  namespace: shipdata
+  labels:
+    app.kubernetes.io/name: pipeline-runner
+    app.kubernetes.io/component: orchestration
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pipeline-runner
+  namespace: shipdata
+  labels:
+    app.kubernetes.io/name: pipeline-runner
+    app.kubernetes.io/component: orchestration
+rules:
+  # Launch batch work and clean it up afterwards.
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["create", "get", "list", "watch", "delete"]
+  # Needed for `kubectl create job --from=cronjob/...` (reads the template).
+  - apiGroups: ["batch"]
+    resources: ["cronjobs"]
+    verbs: ["get", "list"]
+  # KubernetesPodOperator creates bare pods and watches them.
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["create", "get", "list", "watch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pipeline-runner
+  namespace: shipdata
+  labels:
+    app.kubernetes.io/name: pipeline-runner
+    app.kubernetes.io/component: orchestration
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pipeline-runner
+subjects:
+  - kind: ServiceAccount
+    name: pipeline-runner
+    namespace: shipdata

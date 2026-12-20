@@ -1,0 +1,11 @@
+# The namespace transformer does not reliably rewrite RoleBinding subjects (it depends
+# on its setRoleBindingSubjects mode), so we state the subject's namespace explicitly.
+# subjects has no merge key: this list replaces the base list.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pipeline-runner
+subjects:
+  - kind: ServiceAccount
+    name: pipeline-runner
+    namespace: shipdata-prod

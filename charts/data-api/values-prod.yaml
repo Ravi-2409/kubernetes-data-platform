@@ -1,0 +1,26 @@
+# Production overrides (merged on top of values.yaml).
+replicaCount: 3
+image:
+  repository: ghcr.io/example-org/shipdata-api
+  pullPolicy: Always
+ingress:
+  host: data-api.example.com
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  tls:
+    - secretName: data-api-tls
+      hosts: [data-api.example.com]
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi
+autoscaling:
+  minReplicas: 3
+  maxReplicas: 12
+apiKey:
+  existingSecret: shipdata-api-secret
+serviceMonitor:
+  enabled: true

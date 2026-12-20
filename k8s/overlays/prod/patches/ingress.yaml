@@ -1,0 +1,21 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: data-api
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod   # cert-manager issues the cert
+spec:
+  tls:
+    - hosts: ["data-api.example.com"]
+      secretName: data-api-tls
+  rules:
+    - host: data-api.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: data-api
+                port:
+                  name: http

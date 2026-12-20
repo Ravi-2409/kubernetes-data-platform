@@ -1,0 +1,20 @@
+# Stable virtual IP + DNS name (data-api.shipdata.svc.cluster.local) in front of the
+# changing set of ready pods matched by the selector.
+apiVersion: v1
+kind: Service
+metadata:
+  name: data-api
+  namespace: shipdata
+  labels:
+    app.kubernetes.io/name: data-api
+    app.kubernetes.io/component: api
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: data-api
+    app.kubernetes.io/component: api
+  ports:
+    - name: http          # named port: the ServiceMonitor refers to it by name
+      port: 80
+      targetPort: http
+      protocol: TCP

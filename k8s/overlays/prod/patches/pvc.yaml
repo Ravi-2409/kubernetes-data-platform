@@ -1,0 +1,12 @@
+# RWX network file system so API pods on any node/zone can mount the warehouse.
+# "efs-sc" is an example AWS EFS CSI StorageClass; use your platform's RWX class.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: shipdata-data
+spec:
+  accessModes: ["ReadWriteMany"]
+  storageClassName: efs-sc
+  resources:
+    requests:
+      storage: 50Gi

@@ -1,0 +1,56 @@
+# Run the whole platform locally WITHOUT Kubernetes:
+#   docker compose up --build
+# Same images and env vars as on Kubernetes; a named volume plays the role of the PVC.
+name: shipdata
+
+x-common-env: &common-env
+  SHIPDATA_RAW_DIR: /data/raw
+  SHIPDATA_WAREHOUSE_PATH: /data/warehouse/shipdata.duckdb
+  SHIPDATA_EXPORT_DIR: /data/exports
+  LOG_LEVEL: INFO
+
+services:
+  # One-shot: generate 7 days of raw files (like the seed Job on Kubernetes).
+  seed:
+    build: { context: ., dockerfile: docker/etl.Dockerfile }
+    image: shipdata-etl:0.1.0
+    entrypoint: ["python", "-m", "shipdata.datagen", "--out", "/data/raw",
+                 "--end-date", "2026-12-01", "--days", "7"]
+    user: "10001:10001"
+    volumes: [platform-data:/data]
+    depends_on:
+      init-volume: { condition: service_completed_successfully }
+
+  # One-shot: process the latest day (like the nightly CronJob).
+  etl:
+    build: { context: ., dockerfile: docker/etl.Dockerfile }   # cached: same image as seed
+    image: shipdata-etl:0.1.0
+    environment:
+      <<: *common-env
+      SHIPDATA_RUN_DATE: "2026-12-01"
+    volumes: [platform-data:/data]
+    depends_on:
+      seed: { condition: service_completed_successfully }
+
+  api:
+    build: { context: ., dockerfile: docker/api.Dockerfile }
+    image: shipdata-api:0.1.0
+    environment:
+      <<: *common-env
+      SHIPDATA_API_KEY: ${SHIPDATA_API_KEY:-changeme}
+    ports: ["8080:8080"]
+    read_only: true            # same as readOnlyRootFilesystem on Kubernetes
+    tmpfs: [/tmp]
+    volumes: [platform-data:/data:ro]
+    depends_on:
+      etl: { condition: service_completed_successfully }
+
+  # Named volumes are created root-owned; give our non-root UID ownership once.
+  # (On Kubernetes, `fsGroup: 10001` in the pod securityContext does this job.)
+  init-volume:
+    image: busybox:1.36
+    command: ["sh", "-c", "mkdir -p /data/raw /data/warehouse /data/exports && chown -R 10001:10001 /data"]
+    volumes: [platform-data:/data]
+
+volumes:
+  platform-data:

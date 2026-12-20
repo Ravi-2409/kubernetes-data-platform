@@ -1,0 +1,123 @@
+# The data API: a stateless, horizontally scalable web service -> Deployment.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: data-api
+  namespace: shipdata
+  labels:
+    app.kubernetes.io/name: data-api
+    app.kubernetes.io/component: api
+    app.kubernetes.io/version: "0.1.0"
+spec:
+  replicas: 2                 # HPA takes over replica count once it exists
+  revisionHistoryLimit: 5     # old ReplicaSets kept for `kubectl rollout undo`
+  selector:
+    matchLabels:              # IMMUTABLE after creation - keep it small and stable
+      app.kubernetes.io/name: data-api
+      app.kubernetes.io/component: api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1             # one extra pod during rollout
+      maxUnavailable: 0       # never drop below desired capacity
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: data-api
+        app.kubernetes.io/component: api
+      annotations:
+        # Classic annotation-based scraping (Prometheus kubernetes_sd + relabel config).
+        # With the Prometheus Operator use the ServiceMonitor in k8s/observability.
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: data-api
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:                    # pod-level: applies to all containers
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001                    # volume files become group-owned by 10001
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:          # spread replicas across nodes (and zones in prod)
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: data-api
+      containers:
+        - name: api
+          image: shipdata-api:0.1.0
+          imagePullPolicy: IfNotPresent   # required for images side-loaded with `kind load`
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: shipdata-config
+          env:
+            - name: SHIPDATA_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: shipdata-api-secret
+                  key: api-key
+          resources:
+            requests:            # what the scheduler reserves on a node
+              cpu: 100m
+              memory: 128Mi
+            limits:              # hard ceiling: CPU is throttled, memory is OOMKilled
+              cpu: 500m
+              memory: 256Mi
+          # startupProbe gates the other two: liveness is not checked until it passes,
+          # so slow starts are not mistaken for hangs (up to 30 x 2s = 60s here).
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          # liveness: "is the process wedged?" -> restart the container. Cheap, no deps.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          # readiness: "can I serve traffic?" -> add/remove from Service endpoints.
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              # Give kube-proxy / the Ingress controller time to remove this pod from
+              # endpoints before uvicorn stops accepting connections (avoids 502s).
+              exec:
+                command: ["sleep", "5"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: shipdata-data
+            readOnly: true
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

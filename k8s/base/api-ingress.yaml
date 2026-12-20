@@ -1,0 +1,26 @@
+# L7 HTTP routing from outside the cluster to the Service. Needs an Ingress controller
+# (ingress-nginx on kind). The overlays set the real host name and TLS.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: data-api
+  namespace: shipdata
+  labels:
+    app.kubernetes.io/name: data-api
+    app.kubernetes.io/component: api
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "30"
+    nginx.ingress.kubernetes.io/limit-rps: "50"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: data-api.example.internal
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: data-api
+                port:
+                  name: http

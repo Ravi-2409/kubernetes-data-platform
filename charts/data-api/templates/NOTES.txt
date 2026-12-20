@@ -1,0 +1,15 @@
+data-api {{ .Chart.AppVersion }} deployed as release "{{ .Release.Name }}" in "{{ .Release.Namespace }}".
+
+Check rollout:
+  kubectl -n {{ .Release.Namespace }} rollout status deploy/{{ include "data-api.fullname" . }}
+{{- if .Values.ingress.enabled }}
+
+Call it:
+  curl -H "X-API-Key: <key>" http://{{ .Values.ingress.host }}/v1/hubs
+{{- else }}
+
+Port-forward:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "data-api.fullname" . }} 8080:{{ .Values.service.port }}
+{{- end }}
+
+The pod only becomes Ready once the ETL has written the warehouse (readiness = /readyz).

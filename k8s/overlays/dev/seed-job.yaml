@@ -1,0 +1,56 @@
+# One-off Job: generate 7 days of raw shipment files (ending yesterday) into the PVC.
+# Jobs are (mostly) immutable: to re-run, delete it first
+#   kubectl -n shipdata-dev delete job seed-sample-data && kubectl apply -k k8s/overlays/dev
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed-sample-data
+  namespace: shipdata
+  labels:
+    app.kubernetes.io/name: seed-sample-data
+    app.kubernetes.io/component: batch
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: seed-sample-data
+        app.kubernetes.io/component: batch
+    spec:
+      restartPolicy: Never
+      serviceAccountName: etl
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: seed
+          image: shipdata-etl:0.1.0
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "shipdata.datagen"]
+          args: ["--out", "/data/raw", "--days", "7", "--rows-per-day", "2000"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: shipdata-data

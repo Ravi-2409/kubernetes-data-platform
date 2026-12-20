@@ -1,0 +1,12 @@
+# A laptop has less room than a prod node pool.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: shipdata-quota
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: 4Gi
+    limits.cpu: "4"
+    limits.memory: 8Gi
+    requests.storage: 20Gi

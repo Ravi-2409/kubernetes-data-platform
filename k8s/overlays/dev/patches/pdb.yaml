@@ -1,0 +1,9 @@
+# With 1 replica, `minAvailable: 1` would block every node drain forever.
+# `null` deletes the base field; maxUnavailable: 1 always allows one eviction.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: data-api
+spec:
+  minAvailable: null
+  maxUnavailable: 1

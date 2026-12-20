@@ -1,0 +1,5 @@
+# Data API image (docker/api.Dockerfile). No pandas: keeps the image smaller.
+-r base.txt
+fastapi>=0.110,<1.0
+uvicorn>=0.29,<1.0
+pydantic>=2.6,<3.0

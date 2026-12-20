@@ -1,0 +1,19 @@
+# Shared volume for raw files + the DuckDB warehouse.
+# ReadWriteOnce = mountable read-write by pods on ONE node. That works on a single-node
+# kind cluster. In prod (see overlays/prod) we switch to ReadWriteMany (EFS/Filestore/
+# Azure Files) so ETL and API pods can land on different nodes. At larger scale, replace
+# the shared volume with object storage (S3/GCS) - see docs/04-config-secrets-storage.md.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: shipdata-data
+  namespace: shipdata
+  labels:
+    app.kubernetes.io/name: shipdata-data
+    app.kubernetes.io/part-of: shipdata
+spec:
+  accessModes: ["ReadWriteOnce"]
+  # storageClassName omitted -> the cluster's default StorageClass (kind: "standard").
+  resources:
+    requests:
+      storage: 2Gi

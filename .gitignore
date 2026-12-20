@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Local config / secrets
+.env
+*.secret.yaml
+secret.local.yaml
+
+# Generated data and warehouse files
+data/
+*.duckdb
+*.duckdb.wal
+*.parquet
+
+# Kubernetes / Helm / tooling artifacts
+charts/*/charts/
+charts/*/*.tgz
+rendered/
+kubeconfig*
+*.kubeconfig
+
+# Spark
+spark-warehouse/
+metastore_db/
+derby.log
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store

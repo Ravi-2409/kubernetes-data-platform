@@ -1,0 +1,3 @@
+# Batch ETL image (docker/etl.Dockerfile).
+-r base.txt
+pandas>=2.2,<4.0

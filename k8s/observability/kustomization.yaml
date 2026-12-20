@@ -1,0 +1,7 @@
+# Prometheus Operator objects. Included by the prod overlay only, because these CRDs
+# (monitoring.coreos.com) exist only where kube-prometheus-stack is installed.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - servicemonitor.yaml
+  - prometheusrule.yaml

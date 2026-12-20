@@ -1,0 +1,17 @@
+# Non-secret configuration, injected as env vars via `envFrom`. Changing a ConfigMap
+# does NOT restart pods that use it as env vars: roll them (`kubectl rollout restart`)
+# or use Kustomize's configMapGenerator / a Helm checksum annotation to force a rollout.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shipdata-config
+  namespace: shipdata
+  labels:
+    app.kubernetes.io/name: shipdata-config
+    app.kubernetes.io/part-of: shipdata
+data:
+  SHIPDATA_RAW_DIR: /data/raw
+  SHIPDATA_WAREHOUSE_PATH: /data/warehouse/shipdata.duckdb
+  SHIPDATA_EXPORT_DIR: /data/exports
+  SHIPDATA_MAX_REJECT_RATIO: "0.05"
+  LOG_LEVEL: INFO

@@ -1,0 +1,38 @@
+# Scale the API between 2 and 6 replicas to keep average CPU around 70% of REQUESTS.
+# Requires metrics-server. Utilization is measured against requests, which is one more
+# reason every container must set them.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: data-api
+  namespace: shipdata
+  labels:
+    app.kubernetes.io/name: data-api
+    app.kubernetes.io/component: api
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: data-api
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300   # avoid flapping: wait 5 min before shrinking
+      policies:
+        - type: Percent
+          value: 50
+          periodSeconds: 60

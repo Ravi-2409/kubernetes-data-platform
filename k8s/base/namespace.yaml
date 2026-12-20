@@ -1,0 +1,14 @@
+# A namespace is a soft boundary: names, RBAC, quotas and network policies are scoped
+# to it. The pod-security labels make the API server REJECT any pod that does not meet
+# the "restricted" Pod Security Standard (non-root, no privilege escalation, ...).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shipdata
+  labels:
+    app.kubernetes.io/name: shipdata
+    app.kubernetes.io/part-of: shipdata
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

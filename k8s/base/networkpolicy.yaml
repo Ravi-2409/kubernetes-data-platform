@@ -1,0 +1,70 @@
+# Zero-trust networking inside the namespace. NetworkPolicies are ALLOW-lists that only
+# work if the CNI plugin enforces them (Calico, Cilium, most managed-cluster CNIs).
+#
+# 1) Deny everything in and out by default.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: shipdata
+  labels:
+    app.kubernetes.io/name: default-deny-all
+    app.kubernetes.io/part-of: shipdata
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+---
+# 2) Every pod may resolve DNS (otherwise even Service names stop working).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+  namespace: shipdata
+  labels:
+    app.kubernetes.io/name: allow-dns-egress
+    app.kubernetes.io/part-of: shipdata
+spec:
+  podSelector: {}
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+# 3) The API accepts traffic only from the Ingress controller and from Prometheus.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: data-api-ingress
+  namespace: shipdata
+  labels:
+    app.kubernetes.io/name: data-api-ingress
+    app.kubernetes.io/part-of: shipdata
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: data-api
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 8080
+# The ETL needs no ingress at all and, in this local setup, no egress beyond DNS.
+# In the cloud you would add an egress rule to the object-store endpoint (or a VPC
+# endpoint CIDR) here.

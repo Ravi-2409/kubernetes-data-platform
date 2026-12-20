@@ -1,0 +1,7 @@
+# Strategic-merge patch: only the fields listed here change.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: data-api
+spec:
+  replicas: 1

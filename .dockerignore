@@ -1,0 +1,17 @@
+# Keep the build context small: only what the Dockerfiles COPY.
+.git
+.github
+.venv
+venv
+data
+docs
+tests
+k8s
+charts
+airflow
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+.env
+*.duckdb

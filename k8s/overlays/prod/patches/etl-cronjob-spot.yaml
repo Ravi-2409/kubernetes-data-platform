@@ -1,0 +1,37 @@
+# Batch is interruptible and retryable, so run it on cheap spot/preemptible nodes.
+# The spot node pool is tainted so ONLY pods that tolerate it land there.
+# podFailurePolicy (base) ignores DisruptionTarget, so a spot reclaim does not
+# consume a retry from backoffLimit.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: shipments-etl
+spec:
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          tolerations:
+            - key: workload-class
+              operator: Equal
+              value: spot
+              effect: NoSchedule
+          affinity:
+            nodeAffinity:
+              preferredDuringSchedulingIgnoredDuringExecution:
+                - weight: 100
+                  preference:
+                    matchExpressions:
+                      - key: workload-class
+                        operator: In
+                        values: ["spot"]
+          containers:
+            - name: etl
+              imagePullPolicy: Always
+              resources:
+                requests:
+                  cpu: "1"
+                  memory: 2Gi
+                limits:
+                  cpu: "2"
+                  memory: 2Gi

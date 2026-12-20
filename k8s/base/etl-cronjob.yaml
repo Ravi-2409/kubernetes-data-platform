@@ -1,0 +1,86 @@
+# Nightly batch ETL. CronJob -> creates a Job per schedule tick -> Job creates Pod(s).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: shipments-etl
+  namespace: shipdata
+  labels:
+    app.kubernetes.io/name: shipments-etl
+    app.kubernetes.io/component: batch
+spec:
+  schedule: "30 2 * * *"          # 02:30 every day ...
+  timeZone: "Etc/UTC"             # ... in UTC (field is GA since Kubernetes 1.27)
+  concurrencyPolicy: Forbid       # never run two ETLs at once (single-writer warehouse)
+  startingDeadlineSeconds: 3600   # if the controller missed the tick, still start within 1h
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  suspend: false                  # set true to pause the schedule (e.g. during a migration)
+  jobTemplate:
+    metadata:
+      labels:
+        app.kubernetes.io/name: shipments-etl
+        app.kubernetes.io/component: batch
+    spec:
+      backoffLimit: 3               # retries for retryable failures (exponential backoff)
+      activeDeadlineSeconds: 3600   # kill the whole Job if it runs longer than 1h
+      ttlSecondsAfterFinished: 86400  # garbage-collect the finished Job + pods after 1 day
+      # Exit codes come from src/shipdata/etl/job.py. Retrying a config error (2) or a
+      # data-quality failure (4) only wastes time, so fail the Job immediately. Pod
+      # evictions (node drain, spot reclaim) should not count against backoffLimit.
+      podFailurePolicy:
+        rules:
+          - action: FailJob
+            onExitCodes:
+              containerName: etl
+              operator: In
+              values: [2, 4]
+          - action: Ignore
+            onPodConditions:
+              - type: DisruptionTarget
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: shipments-etl
+            app.kubernetes.io/component: batch
+        spec:
+          restartPolicy: Never      # required by podFailurePolicy; retries = new pods
+          serviceAccountName: etl
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: etl
+              image: shipdata-etl:0.1.0
+              imagePullPolicy: IfNotPresent
+              envFrom:
+                - configMapRef:
+                    name: shipdata-config
+              resources:
+                requests:
+                  cpu: 250m
+                  memory: 512Mi
+                limits:
+                  cpu: "1"
+                  memory: 1Gi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: shipdata-data
+            - name: tmp
+              emptyDir:
+                sizeLimit: 512Mi

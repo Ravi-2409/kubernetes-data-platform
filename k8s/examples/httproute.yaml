@@ -1,0 +1,24 @@
+# EXAMPLE: the Gateway API equivalent of k8s/base/api-ingress.yaml. Gateway API is the
+# successor to Ingress (role-oriented: platform team owns the Gateway, app teams own
+# Routes). Requires Gateway API CRDs and a Gateway named "public" in "gateway-system".
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: data-api
+  namespace: shipdata-prod
+  labels:
+    app.kubernetes.io/name: data-api
+    app.kubernetes.io/part-of: shipdata
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateway-system
+  hostnames: ["data-api.example.com"]
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: data-api
+          port: 80

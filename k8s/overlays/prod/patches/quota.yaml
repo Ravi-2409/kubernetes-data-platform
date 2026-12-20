@@ -1,0 +1,11 @@
+# Prod headroom: HPA max (12 API pods) + ETL + a margin for rollouts (maxSurge).
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: shipdata-quota
+spec:
+  hard:
+    requests.cpu: "8"
+    requests.memory: 16Gi
+    limits.cpu: "20"
+    limits.memory: 32Gi

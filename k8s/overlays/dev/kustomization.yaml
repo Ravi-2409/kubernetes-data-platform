@@ -1,0 +1,30 @@
+# Dev overlay: runs on a local kind cluster.
+#   kubectl apply -k k8s/overlays/dev
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: shipdata-dev
+
+resources:
+  - ../../base
+  - seed-job.yaml          # dev-only: generates sample raw data into the PVC
+
+labels:
+  - pairs:
+      environment: dev
+    includeSelectors: false
+
+images:                    # images loaded into kind with `make kind-load`
+  - name: shipdata-api
+    newTag: "0.1.0"
+  - name: shipdata-etl
+    newTag: "0.1.0"
+
+patches:
+  - path: patches/api-scale.yaml
+  - path: patches/hpa.yaml
+  - path: patches/pdb.yaml
+  - path: patches/configmap.yaml
+  - path: patches/ingress.yaml
+  - path: patches/quota.yaml
+  - path: patches/rbac-subject.yaml

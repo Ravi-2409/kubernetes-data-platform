@@ -1,0 +1,48 @@
+# ResourceQuota caps the TOTAL a namespace may request, so one team's runaway job
+# cannot starve the cluster. Once a quota on cpu/memory exists, every pod MUST declare
+# requests/limits (or get defaults from the LimitRange below) or it is rejected.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: shipdata-quota
+  namespace: shipdata
+  labels:
+    app.kubernetes.io/name: shipdata-quota
+    app.kubernetes.io/part-of: shipdata
+spec:
+  hard:
+    requests.cpu: "4"
+    requests.memory: 8Gi
+    limits.cpu: "8"
+    limits.memory: 16Gi
+    pods: "30"
+    persistentvolumeclaims: "5"
+    requests.storage: 200Gi
+    count/jobs.batch: "50"
+    services.loadbalancers: "0"   # force traffic through the shared Ingress
+---
+# LimitRange sets per-container DEFAULTS and bounds. It is a safety net for manifests
+# that forget resources; our own manifests always set them explicitly.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: shipdata-limits
+  namespace: shipdata
+  labels:
+    app.kubernetes.io/name: shipdata-limits
+    app.kubernetes.io/part-of: shipdata
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi
+      default:
+        cpu: 500m
+        memory: 512Mi
+      max:
+        cpu: "2"
+        memory: 4Gi
+    - type: PersistentVolumeClaim
+      max:
+        storage: 100Gi

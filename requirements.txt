@@ -1,0 +1,4 @@
+# Everything needed to run the ETL, the API and the manifest validator locally.
+-r requirements/etl.txt
+-r requirements/api.txt
+pyyaml>=6.0,<7.0

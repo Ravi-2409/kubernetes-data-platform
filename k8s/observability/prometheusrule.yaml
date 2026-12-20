@@ -1,0 +1,49 @@
+# Alerts. kube_* metrics come from kube-state-metrics (part of kube-prometheus-stack).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: shipdata-alerts
+  labels:
+    app.kubernetes.io/name: shipdata-alerts
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: shipdata.api
+      rules:
+        - alert: DataApiHigh5xxRate
+          expr: |
+            sum(rate(shipdata_http_requests_total{status=~"5.."}[5m]))
+              / clamp_min(sum(rate(shipdata_http_requests_total[5m])), 1e-9) > 0.05
+          for: 10m
+          labels: { severity: page }
+          annotations:
+            summary: "data-api 5xx ratio above 5% for 10 minutes"
+        - alert: DataApiNoReadyPods
+          expr: kube_deployment_status_replicas_available{deployment="data-api"} == 0
+          for: 5m
+          labels: { severity: page }
+          annotations:
+            summary: "data-api has no available replicas"
+    - name: shipdata.batch
+      rules:
+        - alert: ShipmentsEtlFailed
+          expr: kube_job_status_failed{job_name=~"shipments-etl-.*"} > 0
+          for: 1m
+          labels: { severity: ticket }
+          annotations:
+            summary: "A shipments-etl Job failed; check `kubectl logs job/<name>`"
+        - alert: ShipmentsEtlStale
+          # Data freshness SLO: last successful run more than 26h ago.
+          expr: time() - kube_cronjob_status_last_successful_time{cronjob="shipments-etl"} > 26 * 3600
+          for: 15m
+          labels: { severity: page }
+          annotations:
+            summary: "No successful shipments ETL in 26h - API data is stale"
+        - alert: ContainerOOMKilled
+          expr: |
+            increase(kube_pod_container_status_restarts_total{namespace=~"shipdata.*"}[15m]) > 0
+            and on (namespace, pod, container)
+            kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
+          labels: { severity: ticket }
+          annotations:
+            summary: "{{ $labels.pod }}/{{ $labels.container }} was OOMKilled"

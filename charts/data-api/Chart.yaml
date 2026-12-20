@@ -1,0 +1,11 @@
+apiVersion: v2
+name: data-api
+description: Read-only shipments data API (FastAPI) for the shipdata platform.
+type: application
+# Chart version: bump on ANY chart change (templates, defaults).
+version: 0.1.0
+# App version: the image tag deployed by default.
+appVersion: "0.1.0"
+keywords: [data-api, fastapi, duckdb]
+maintainers:
+  - name: <your-name>

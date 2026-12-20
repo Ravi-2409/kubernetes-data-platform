@@ -1,0 +1,40 @@
+# The Spark DRIVER is itself a Kubernetes client: it creates executor pods, a headless
+# Service for executors to reach it, and ConfigMaps. It needs exactly these rights.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: spark
+  namespace: shipdata
+  labels:
+    app.kubernetes.io/name: spark
+    app.kubernetes.io/component: spark
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: spark-driver
+  namespace: shipdata
+  labels:
+    app.kubernetes.io/name: spark-driver
+    app.kubernetes.io/component: spark
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "services", "configmaps", "persistentvolumeclaims"]
+    verbs: ["create", "get", "list", "watch", "delete", "deletecollection", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: spark-driver
+  namespace: shipdata
+  labels:
+    app.kubernetes.io/name: spark-driver
+    app.kubernetes.io/component: spark
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: spark-driver
+subjects:
+  - kind: ServiceAccount
+    name: spark
+    namespace: shipdata

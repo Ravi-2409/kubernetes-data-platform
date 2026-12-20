@@ -1,0 +1,34 @@
+# Prod overlay: a managed cluster (EKS/GKE/AKS) with a registry, RWX storage,
+# spot node pool for batch, TLS via cert-manager and the Prometheus Operator.
+#   kubectl kustomize k8s/overlays/prod | kubeconform -strict -summary -ignore-missing-schemas
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: shipdata-prod
+
+resources:
+  - ../../base
+  - ../../observability    # ServiceMonitor + PrometheusRule (needs Prometheus Operator CRDs)
+
+labels:
+  - pairs:
+      environment: prod
+    includeSelectors: false
+
+images:                    # CI replaces newTag with the git SHA: `kustomize edit set image`
+  - name: shipdata-api
+    newName: ghcr.io/example-org/shipdata-api
+    newTag: "0.1.0"
+  - name: shipdata-etl
+    newName: ghcr.io/example-org/shipdata-etl
+    newTag: "0.1.0"
+
+patches:
+  - path: patches/api-deployment.yaml
+  - path: patches/hpa.yaml
+  - path: patches/pvc.yaml
+  - path: patches/ingress.yaml
+  - path: patches/etl-cronjob-spot.yaml
+  - path: patches/serviceaccount-irsa.yaml
+  - path: patches/quota.yaml
+  - path: patches/rbac-subject.yaml

@@ -1,0 +1,16 @@
+# Protects availability during VOLUNTARY disruptions (node drain, cluster upgrade,
+# Cluster Autoscaler/Karpenter consolidation). It does not help with node crashes.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: data-api
+  namespace: shipdata
+  labels:
+    app.kubernetes.io/name: data-api
+    app.kubernetes.io/component: api
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: data-api
+      app.kubernetes.io/component: api

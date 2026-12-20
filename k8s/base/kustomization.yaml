@@ -1,0 +1,29 @@
+# Base = everything common to all environments. Overlays (dev/prod) patch it.
+#   kubectl kustomize k8s/base          # render
+#   kubectl apply -k k8s/overlays/dev   # render + apply
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: shipdata
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: shipdata
+      app.kubernetes.io/managed-by: kustomize
+    includeSelectors: false   # never add labels to selectors (they are immutable)
+
+resources:
+  - namespace.yaml
+  - resourcequota.yaml
+  - serviceaccounts.yaml
+  - rbac.yaml
+  - configmap.yaml
+  - secret.yaml
+  - pvc.yaml
+  - networkpolicy.yaml
+  - api-deployment.yaml
+  - api-service.yaml
+  - api-ingress.yaml
+  - api-hpa.yaml
+  - api-pdb.yaml
+  - etl-cronjob.yaml

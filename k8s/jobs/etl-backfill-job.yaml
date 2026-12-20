@@ -1,0 +1,83 @@
+# Backfill the last 7 days with an INDEXED Job: pod N processes BACKFILL_END_DATE - N.
+# Kubernetes injects JOB_COMPLETION_INDEX into each pod (see shipdata/config.py).
+# Not part of the base: apply on demand, then delete.
+#   kubectl -n shipdata-dev create -f k8s/jobs/etl-backfill-job.yaml
+#   kubectl -n shipdata-dev get pods -l app.kubernetes.io/name=shipments-backfill
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: shipments-backfill-     # `create` (not apply) => unique name per run
+  labels:
+    app.kubernetes.io/name: shipments-backfill
+    app.kubernetes.io/component: batch
+    app.kubernetes.io/part-of: shipdata
+spec:
+  completionMode: Indexed
+  completions: 7
+  # DuckDB has a single writer per file, so indexes run one at a time. With partitioned
+  # Parquet/Iceberg on object storage you could raise this to 7.
+  parallelism: 1
+  backoffLimitPerIndex: 2         # retries per day, not shared (GA in Kubernetes 1.33)
+  maxFailedIndexes: 2             # give up on the whole Job if more than 2 days fail
+  activeDeadlineSeconds: 7200
+  ttlSecondsAfterFinished: 86400
+  podFailurePolicy:
+    rules:
+      - action: FailIndex         # config / data-quality error: fail that day only
+        onExitCodes:
+          containerName: etl
+          operator: In
+          values: [2, 4]
+      - action: Ignore
+        onPodConditions:
+          - type: DisruptionTarget
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: shipments-backfill
+        app.kubernetes.io/component: batch
+    spec:
+      restartPolicy: Never
+      serviceAccountName: etl
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: etl
+          image: shipdata-etl:0.1.0
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: shipdata-config
+          env:
+            - name: SHIPDATA_BACKFILL_END_DATE
+              value: "2026-12-01"   # edit before running
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: shipdata-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 512Mi

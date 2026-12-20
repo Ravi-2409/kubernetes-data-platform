@@ -1,0 +1,18 @@
+# *.localtest.me resolves to 127.0.0.1, and kind maps host port 80 to the ingress
+# controller, so http://data-api.localtest.me works with no /etc/hosts edits.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: data-api
+spec:
+  rules:
+    - host: data-api.localtest.me
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: data-api
+                port:
+                  name: http
