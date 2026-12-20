@@ -1,3 +1,5 @@
+![07-kubernetes-data-platform](docs/cover.png)
+
 # Running a Data Platform on Kubernetes: Containerized Pipelines and Data APIs
 
 > **Printable guide:** this README, every learning doc and the interview prep are also bundled as one PDF in [docs/GUIDE.pdf](docs/GUIDE.pdf).
